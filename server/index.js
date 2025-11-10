@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import aiRoutes from './routes/ai.routes.js';
 import pdfRoutes from './routes/pdf.routes.js';
 import studyRoutes from './routes/study.routes.js';
+import { connectDatabase } from './config/database.js';
 
 dotenv.config();
 
@@ -34,8 +35,19 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Internal Server Error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+// Connect to MongoDB and start server
+async function startServer() {
+  try {
+    await connectDatabase();
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+startServer();
 
 

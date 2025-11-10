@@ -8,10 +8,14 @@ export default function PdfTools() {
   const audioRef = useRef(null);
   const synthRef = useRef(window.speechSynthesis || null);
 
-  useEffect(() => {
+  const loadDocs = () => {
     api.get('/pdf')
       .then(r => setDocs(r.data.items))
       .catch(() => setDocs([]));
+  };
+
+  useEffect(() => {
+    loadDocs();
   }, []);
 
   const upload = async () => {
@@ -20,6 +24,24 @@ export default function PdfTools() {
     form.append('pdf', file);
     const r = await api.post('/pdf/upload', form);
     setText(r.data.text);
+    loadDocs(); // Refresh the list after upload
+  };
+
+  const deleteDoc = async (id, e) => {
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to delete this PDF? This will also delete all associated flashcards.')) {
+      return;
+    }
+    try {
+      await api.delete(`/pdf/${id}`);
+      loadDocs(); // Refresh the list after deletion
+      if (text && docs.find(d => d.id === id)) {
+        setText(''); // Clear text if deleted PDF was open
+      }
+    } catch (error) {
+      console.error('Error deleting PDF:', error);
+      alert('Failed to delete PDF. Please try again.');
+    }
   };
 
   const readAloud = () => {
@@ -52,16 +74,33 @@ export default function PdfTools() {
         </div>
         <div className="p-4 bg-white rounded border shadow-sm">
           <h3 className="font-medium mb-2">Recent PDFs</h3>
-          <ul className="space-y-1 text-sm">
-            {docs.map(d => (
-              <li key={d.id} className="flex items-center justify-between">
-                <span>{d.filename}</span>
-                <button className="text-indigo-600" onClick={async () => {
-                  const r = await api.get('/pdf/' + d.id);
-                  setText(r.data.text);
-                }}>Open</button>
-              </li>
-            ))}
+          <ul className="space-y-2 text-sm">
+            {docs.length === 0 ? (
+              <li className="text-gray-500 text-center py-4">No PDFs uploaded yet</li>
+            ) : (
+              docs.map(d => (
+                <li key={d.id} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded">
+                  <span className="flex-1 truncate mr-2" title={d.filename}>{d.filename}</span>
+                  <div className="flex gap-2">
+                    <button 
+                      className="text-indigo-600 hover:text-indigo-700 font-medium" 
+                      onClick={async () => {
+                        const r = await api.get('/pdf/' + d.id);
+                        setText(r.data.text);
+                      }}
+                    >
+                      Open
+                    </button>
+                    <button 
+                      className="text-red-600 hover:text-red-700 font-medium" 
+                      onClick={(e) => deleteDoc(d.id, e)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))
+            )}
           </ul>
         </div>
       </div>

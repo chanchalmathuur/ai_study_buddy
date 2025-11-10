@@ -3,7 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { extractPdfController, listDocsController, getDocController } from '../controllers/pdf.controller.js';
+import { extractPdfController, listDocsController, getDocController, deleteDocController } from '../controllers/pdf.controller.js';
 
 const router = Router();
 
@@ -26,6 +26,7 @@ const upload = multer({ storage });
 router.post('/pdf/upload', upload.single('pdf'), extractPdfController);
 router.get('/pdf', listDocsController);
 router.get('/pdf/:id', getDocController);
+router.delete('/pdf/:id', deleteDocController);
 
 export default router;
 

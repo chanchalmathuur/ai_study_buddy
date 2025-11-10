@@ -5,6 +5,7 @@ import Header from './components/Header.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import PdfTools from './pages/PdfTools.jsx';
 import Flashcards from './pages/Flashcards.jsx';
+import FlashcardView from './pages/FlashcardView.jsx';
 import Quizzes from './pages/Quizzes.jsx';
 import StudyPlan from './pages/StudyPlan.jsx';
 import DoubtSolver from './pages/DoubtSolver.jsx';
@@ -23,6 +24,7 @@ function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/pdf-tools" element={<PdfTools />} />
               <Route path="/flashcards" element={<Flashcards />} />
+              <Route path="/flashcards/:documentId" element={<FlashcardView />} />
               <Route path="/quizzes" element={<Quizzes />} />
               <Route path="/study-plan" element={<StudyPlan />} />
               <Route path="/doubt-solver" element={<DoubtSolver />} />

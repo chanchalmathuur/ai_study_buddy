@@ -1,7 +1,4 @@
-import path from 'path';
-import { saveJson, readJson } from '../services/storage.service.js';
-
-const ANALYTICS_FILE = path.join(process.cwd(), 'server', 'data', 'analytics.json');
+import Analytics from '../models/Analytics.js';
 
 export async function studyPathController(req, res) {
   const { performance = {} } = req.body || {};
@@ -18,16 +15,32 @@ export async function studyPathController(req, res) {
 }
 
 export async function analyticsController(_req, res) {
-  const data = (await readJson(ANALYTICS_FILE)) || { history: [] };
-  res.json(data);
+  try {
+    const analytics = await Analytics.getOrCreate();
+    res.json({ history: analytics.history });
+  } catch (e) {
+    console.error('Error getting analytics:', e);
+    res.status(500).json({ error: 'Failed to get analytics', details: e.message });
+  }
 }
 
 export async function quizResultController(req, res) {
-  const { score, total, topic, timeTakenSec } = req.body || {};
-  const data = (await readJson(ANALYTICS_FILE)) || { history: [] };
-  data.history.push({ score, total, topic, timeTakenSec, at: new Date().toISOString() });
-  await saveJson(ANALYTICS_FILE, data);
-  res.json({ ok: true });
+  try {
+    const { score, total, topic, timeTakenSec } = req.body || {};
+    const analytics = await Analytics.getOrCreate();
+    analytics.history.push({ 
+      score, 
+      total, 
+      topic, 
+      timeTakenSec, 
+      at: new Date() 
+    });
+    await analytics.save();
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('Error saving quiz result:', e);
+    res.status(500).json({ error: 'Failed to save quiz result', details: e.message });
+  }
 }
 
 

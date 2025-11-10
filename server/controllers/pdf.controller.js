@@ -1,16 +1,10 @@
 import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
-import { saveJson, readJson } from '../services/storage.service.js';
+import Document from '../models/Document.js';
 
 // Dynamic import for pdf-parse (ES module)
 const pdfParseModule = await import('pdf-parse');
 const { PDFParse } = pdfParseModule;
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DOCS_FILE = path.join(__dirname, '..', 'data', 'docs.json');
 
 export async function extractPdfController(req, res) {
   let pdfParser = null;
@@ -26,17 +20,15 @@ export async function extractPdfController(req, res) {
       .replace(/\n{3,}/g, '\n\n')
       .trim();
 
-    const doc = {
+    const doc = new Document({
       id: uuidv4(),
       filename: req.file.originalname,
       storedPath: req.file.path,
       text: cleaned,
-      createdAt: new Date().toISOString()
-    };
+      createdAt: new Date()
+    });
 
-    const existing = (await readJson(DOCS_FILE)) || [];
-    existing.unshift(doc);
-    await saveJson(DOCS_FILE, existing);
+    await doc.save();
 
     res.json({ id: doc.id, filename: doc.filename, text: doc.text });
   } catch (e) {
@@ -51,15 +43,57 @@ export async function extractPdfController(req, res) {
 }
 
 export async function listDocsController(_req, res) {
-  const items = (await readJson(DOCS_FILE)) || [];
-  res.json({ items: items.map(({ id, filename, createdAt }) => ({ id, filename, createdAt })) });
+  try {
+    const items = await Document.find({}).sort({ createdAt: -1 }).select('id filename createdAt');
+    res.json({ items: items.map(({ id, filename, createdAt }) => ({ id, filename, createdAt })) });
+  } catch (e) {
+    console.error('Error listing documents:', e);
+    res.status(500).json({ error: 'Failed to list documents', details: e.message });
+  }
 }
 
 export async function getDocController(req, res) {
-  const items = (await readJson(DOCS_FILE)) || [];
-  const doc = items.find(d => d.id === req.params.id);
-  if (!doc) return res.status(404).json({ error: 'Not found' });
-  res.json({ id: doc.id, filename: doc.filename, text: doc.text });
+  try {
+    const doc = await Document.findOne({ id: req.params.id });
+    if (!doc) return res.status(404).json({ error: 'Not found' });
+    res.json({ id: doc.id, filename: doc.filename, text: doc.text });
+  } catch (e) {
+    console.error('Error getting document:', e);
+    res.status(500).json({ error: 'Failed to get document', details: e.message });
+  }
+}
+
+export async function deleteDocController(req, res) {
+  try {
+    const { id } = req.params;
+    const doc = await Document.findOne({ id });
+    
+    if (!doc) {
+      return res.status(404).json({ error: 'Document not found' });
+    }
+
+    // Delete the physical file if it exists
+    if (doc.storedPath && fs.existsSync(doc.storedPath)) {
+      try {
+        fs.unlinkSync(doc.storedPath);
+      } catch (fileError) {
+        console.error('Error deleting file:', fileError);
+        // Continue even if file deletion fails
+      }
+    }
+
+    // Delete associated flashcards
+    const Flashcard = (await import('../models/Flashcard.js')).default;
+    await Flashcard.deleteMany({ documentId: id });
+
+    // Delete the document from MongoDB
+    await Document.deleteOne({ id });
+
+    res.json({ message: 'Document deleted successfully', id });
+  } catch (e) {
+    console.error('Error deleting document:', e);
+    res.status(500).json({ error: 'Failed to delete document', details: e.message });
+  }
 }
 
 
