@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState } from 'react';
+import api from '../utils/api.js';
+
+export default function PdfTools() {
+  const [file, setFile] = useState(null);
+  const [text, setText] = useState('');
+  const [docs, setDocs] = useState([]);
+  const audioRef = useRef(null);
+  const synthRef = useRef(window.speechSynthesis || null);
+
+  useEffect(() => {
+    api.get('/pdf')
+      .then(r => setDocs(r.data.items))
+      .catch(() => setDocs([]));
+  }, []);
+
+  const upload = async () => {
+    if (!file) return;
+    const form = new FormData();
+    form.append('pdf', file);
+    const r = await api.post('/pdf/upload', form);
+    setText(r.data.text);
+  };
+
+  const readAloud = () => {
+    if (!synthRef.current) return;
+    const utter = new SpeechSynthesisUtterance(text.slice(0, 1000));
+    synthRef.current.cancel();
+    synthRef.current.speak(utter);
+  };
+
+  const summarize = async (detail) => {
+    const r = await api.post('/summarize', { text, detail });
+    setText(r.data.summary);
+  };
+
+  return (
+    <div>
+      <h2 className="text-2xl font-semibold mb-4">PDF Tools</h2>
+      <div className="flex gap-2 items-center">
+        <input type="file" accept="application/pdf" onChange={e => setFile(e.target.files?.[0] || null)} />
+        <button className="px-3 py-2 bg-indigo-600 text-white rounded" onClick={upload}>Upload</button>
+        <button className="px-3 py-2 bg-gray-800 text-white rounded" onClick={() => summarize('short')}>Summarize Short</button>
+        <button className="px-3 py-2 bg-gray-800 text-white rounded" onClick={() => summarize('medium')}>Summarize Medium</button>
+        <button className="px-3 py-2 bg-gray-800 text-white rounded" onClick={() => summarize('detailed')}>Summarize Detailed</button>
+        <button className="px-3 py-2 bg-emerald-600 text-white rounded" onClick={readAloud}>Read Aloud</button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
+        <div className="md:col-span-3 p-4 bg-white rounded border shadow-sm min-h-[400px]">
+          <textarea className="w-full h-[360px] border rounded p-2" value={text} onChange={e => setText(e.target.value)} />
+        </div>
+        <div className="p-4 bg-white rounded border shadow-sm">
+          <h3 className="font-medium mb-2">Recent PDFs</h3>
+          <ul className="space-y-1 text-sm">
+            {docs.map(d => (
+              <li key={d.id} className="flex items-center justify-between">
+                <span>{d.filename}</span>
+                <button className="text-indigo-600" onClick={async () => {
+                  const r = await api.get('/pdf/' + d.id);
+                  setText(r.data.text);
+                }}>Open</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <audio ref={audioRef} hidden />
+    </div>
+  );
+}
+
+

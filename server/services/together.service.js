@@ -1,0 +1,203 @@
+import Groq from 'groq-sdk';
+
+// Groq models - using llama-3.1-8b-instant as default (fast and reliable)
+// Available models: llama-3.1-8b-instant, llama-3.1-70b-instant, mixtral-8x7b-32768, gemma-7b-it
+const MODEL = process.env.GROQ_MODEL || 'llama-3.1-8b-instant';
+
+function getClient() {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY not set. Please check your .env file.');
+  }
+  // Validate API key format
+  if (apiKey.length < 20) {
+    throw new Error('GROQ_API_KEY appears to be invalid (too short). Please check your .env file.');
+  }
+  return new Groq({ apiKey });
+}
+
+function assertClient() {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY not set. Please check your .env file.');
+  }
+}
+
+export async function generateSummary(text, { detail = 'medium' } = {}) {
+  assertClient();
+  const client = getClient();
+  const prompt = `Summarize the following content at a ${detail} detail level. Keep it structured with headings and bullet points where helpful.\n\n${text}`;
+  try {
+    const response = await client.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: 'You are an academic study assistant.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.4,
+    });
+    // Groq SDK returns ChatCompletion directly with choices array
+    return response?.choices?.[0]?.message?.content || '';
+  } catch (error) {
+    console.error('Groq API error:', error);
+    // Parse error response
+    let errorMessage = error?.message || String(error);
+    let errorCode = error?.error?.code || error?.code;
+    let statusCode = error?.status || error?.statusCode;
+    
+    // Try to parse if error message is a JSON string
+    try {
+      const parsed = JSON.parse(errorMessage);
+      if (parsed.error) {
+        errorCode = parsed.error.code;
+        errorMessage = parsed.error.message;
+      }
+      statusCode = parsed.status || statusCode;
+    } catch {
+      // Not JSON, use as is
+    }
+    
+    // Provide more helpful error messages
+    if (statusCode === 401 || errorCode === 'invalid_api_key' || errorMessage?.includes('Invalid API key')) {
+      throw new Error('Invalid Groq API key. Please check your API key at https://console.groq.com/keys and update your .env file.');
+    }
+    if (statusCode === 429 || errorMessage?.includes('rate limit')) {
+      throw new Error('Rate limit exceeded. Please try again later.');
+    }
+    throw error;
+  }
+}
+
+export async function generateFlashcards(text) {
+  assertClient();
+  const client = getClient();
+  const prompt = `Create concise flashcards from the content. Return JSON array with fields question, answer, and tag.`;
+  try {
+    const response = await client.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: 'You generate flashcards as JSON.' },
+        { role: 'user', content: `${prompt}\n\nContent:\n${text}` }
+      ],
+      temperature: 0.3,
+    });
+    const raw = response?.choices?.[0]?.message?.content || '[]';
+    try { return JSON.parse(raw); } catch { return []; }
+  } catch (error) {
+    console.error('Groq API error:', error);
+    // Parse error response
+    let errorMessage = error?.message || String(error);
+    let errorCode = error?.error?.code || error?.code;
+    let statusCode = error?.status || error?.statusCode;
+    
+    // Try to parse if error message is a JSON string
+    try {
+      const parsed = JSON.parse(errorMessage);
+      if (parsed.error) {
+        errorCode = parsed.error.code;
+        errorMessage = parsed.error.message;
+      }
+      statusCode = parsed.status || statusCode;
+    } catch {
+      // Not JSON, use as is
+    }
+    
+    // Provide more helpful error messages
+    if (statusCode === 401 || errorCode === 'invalid_api_key' || errorMessage?.includes('Invalid API key')) {
+      throw new Error('Invalid Groq API key. Please check your API key at https://console.groq.com/keys and update your .env file.');
+    }
+    if (statusCode === 429 || errorMessage?.includes('rate limit')) {
+      throw new Error('Rate limit exceeded. Please try again later.');
+    }
+    throw error;
+  }
+}
+
+export async function generateQuiz(text, { numQuestions = 10 } = {}) {
+  assertClient();
+  const client = getClient();
+  const prompt = `Generate ${numQuestions} MCQs as JSON array with fields: question, options (array of 4), answer (index 0-3), explanation.`;
+  try {
+    const response = await client.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: 'You generate MCQs as structured JSON.' },
+        { role: 'user', content: `${prompt}\n\nContent:\n${text}` }
+      ],
+      temperature: 0.4,
+    });
+    const raw = response?.choices?.[0]?.message?.content || '[]';
+    try { return JSON.parse(raw); } catch { return []; }
+  } catch (error) {
+    console.error('Groq API error:', error);
+    // Parse error response
+    let errorMessage = error?.message || String(error);
+    let errorCode = error?.error?.code || error?.code;
+    let statusCode = error?.status || error?.statusCode;
+    
+    // Try to parse if error message is a JSON string
+    try {
+      const parsed = JSON.parse(errorMessage);
+      if (parsed.error) {
+        errorCode = parsed.error.code;
+        errorMessage = parsed.error.message;
+      }
+      statusCode = parsed.status || statusCode;
+    } catch {
+      // Not JSON, use as is
+    }
+    
+    // Provide more helpful error messages
+    if (statusCode === 401 || errorCode === 'invalid_api_key' || errorMessage?.includes('Invalid API key')) {
+      throw new Error('Invalid Groq API key. Please check your API key at https://console.groq.com/keys and update your .env file.');
+    }
+    if (statusCode === 429 || errorMessage?.includes('rate limit')) {
+      throw new Error('Rate limit exceeded. Please try again later.');
+    }
+    throw error;
+  }
+}
+
+export async function solveTextWithAI(text) {
+  assertClient();
+  const client = getClient();
+  const prompt = `Solve the following problem with step-by-step reasoning, then provide a final concise answer.\n\n${text}`;
+  try {
+    const response = await client.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: 'You are a helpful tutor that explains step-by-step.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.3,
+    });
+    return response?.choices?.[0]?.message?.content || '';
+  } catch (error) {
+    console.error('Groq API error:', error);
+    // Parse error response
+    let errorMessage = error?.message || String(error);
+    let errorCode = error?.error?.code || error?.code;
+    let statusCode = error?.status || error?.statusCode;
+    
+    // Try to parse if error message is a JSON string
+    try {
+      const parsed = JSON.parse(errorMessage);
+      if (parsed.error) {
+        errorCode = parsed.error.code;
+        errorMessage = parsed.error.message;
+      }
+      statusCode = parsed.status || statusCode;
+    } catch {
+      // Not JSON, use as is
+    }
+    
+    // Provide more helpful error messages
+    if (statusCode === 401 || errorCode === 'invalid_api_key' || errorMessage?.includes('Invalid API key')) {
+      throw new Error('Invalid Groq API key. Please check your API key at https://console.groq.com/keys and update your .env file.');
+    }
+    if (statusCode === 429 || errorMessage?.includes('rate limit')) {
+      throw new Error('Rate limit exceeded. Please try again later.');
+    }
+    throw error;
+  }
+}
