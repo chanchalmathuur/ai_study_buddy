@@ -1,151 +1,213 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { 
+  Clock, 
+  BookOpen, 
+  AlertTriangle, 
+  TrendingUp,
+  Target,
+  Activity,
+  Calendar,
+  LayoutDashboard
+} from 'lucide-react';
 import api from '../utils/api.js';
+import PageTemplate from '../components/PageTemplate.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import DashboardTile from '../components/DashboardTile.jsx';
+import AnimatedCard from '../components/AnimatedCard.jsx';
+import GlassCard from '../components/GlassCard.jsx';
+import MotionContainer from '../components/MotionContainer.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 export default function Dashboard() {
   const [analytics, setAnalytics] = useState(null);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
     api.get('/analytics')
       .then(r => setAnalytics(r.data))
-      .catch(() => setAnalytics({ history: [] }));
+      .catch(() => setAnalytics({ history: [] }))
+      .finally(() => setLoading(false));
   }, []);
 
   const metrics = [
     {
       title: 'Daily Study Time',
       value: '2h 30m',
-      icon: '⏱️',
-      trend: '+15%',
-      color: 'bg-green-500'
+      icon: Clock,
+      trend: 'up',
+      trendValue: '+15%',
+      color: 'green'
     },
     {
       title: 'Chapters Completed',
       value: '12',
-      icon: '📖',
-      trend: '+3',
-      color: 'bg-blue-500'
+      icon: BookOpen,
+      trend: 'up',
+      trendValue: '+3',
+      color: 'blue'
     },
     {
       title: 'Weak Topics',
       value: '5',
-      icon: '⚠️',
-      trend: '-2',
-      color: 'bg-orange-500'
+      icon: AlertTriangle,
+      trend: 'down',
+      trendValue: '-2',
+      color: 'orange'
     },
     {
       title: 'Quiz Score',
       value: '85%',
-      icon: '📊',
-      trend: '+5%',
-      color: 'bg-purple-500'
+      icon: TrendingUp,
+      trend: 'up',
+      trendValue: '+5%',
+      color: 'purple'
     }
   ];
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
-        <span className="text-gray-500">2024</span>
-      </div>
+  const recentActivities = [
+    { type: 'quiz', title: 'Completed Quiz', time: '2 hours ago', color: 'blue' },
+    { type: 'chapter', title: 'New Chapter', time: '5 hours ago', color: 'green' },
+    { type: 'flashcard', title: 'Created Flashcards', time: '1 day ago', color: 'purple' }
+  ];
 
-      {/* Overview Cards */}
-      <div>
-        <h2 className="text-xl font-semibold text-gray-700 mb-4">Overview</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {metrics.map((metric, index) => (
-            <div
-              key={index}
-              className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className={`w-12 h-12 ${metric.color} rounded-lg flex items-center justify-center text-2xl`}>
-                  {metric.icon}
-                </div>
-                <div className="flex items-center text-green-600 text-sm font-medium">
-                  <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                  </svg>
-                  {metric.trend}
-                </div>
-              </div>
-              <div className="text-3xl font-bold text-gray-800 mb-1">{metric.value}</div>
-              <div className="text-sm text-gray-600">{metric.title}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+  return (
+    <PageTemplate>
+      <PageHeader
+        title="Dashboard"
+        subtitle="Welcome back! Here's your study overview"
+        icon={LayoutDashboard}
+      />
+
+      {/* Metrics Grid */}
+      <MotionContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {metrics.map((metric, index) => (
+          <DashboardTile
+            key={index}
+            title={metric.title}
+            value={metric.value}
+            icon={metric.icon}
+            trend={metric.trend}
+            trendValue={metric.trendValue}
+            color={metric.color}
+            delay={index * 0.1}
+          />
+        ))}
+      </MotionContainer>
 
       {/* Stats Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Study Progress */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-800">Study Progress</h3>
-            <button className="text-gray-400 hover:text-gray-600">⋯</button>
+        <AnimatedCard delay={0.4} className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-bold text-gray-800">Study Progress</h3>
+            <Target className="w-5 h-5 text-gray-400" />
           </div>
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-blue-100 rounded-lg flex items-center justify-center text-3xl">
-              📈
-            </div>
+          <div className="flex items-center gap-6">
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.5, type: 'spring' }}
+              className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-400 to-cyan-500 flex items-center justify-center shadow-lg"
+            >
+              <Activity className="w-10 h-10 text-white" />
+            </motion.div>
             <div>
-              <div className="text-2xl font-bold text-gray-800">68%</div>
-              <div className="text-sm text-gray-600">Completion Rate</div>
+              <div className="text-4xl font-bold text-gray-800 mb-1">68%</div>
+              <div className="text-sm text-gray-600 font-medium">Completion Rate</div>
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: '68%' }}
+                transition={{ delay: 0.6, duration: 1 }}
+                className="h-2 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full mt-2"
+              />
             </div>
           </div>
-        </div>
+        </AnimatedCard>
 
         {/* Recent Activity */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-800">Recent Activity</h3>
-            <button className="text-gray-400 hover:text-gray-600">⋯</button>
+        <AnimatedCard delay={0.5} className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-bold text-gray-800">Recent Activity</h3>
+            <Calendar className="w-5 h-5 text-gray-400" />
           </div>
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-              <div className="flex-1">
-                <div className="text-sm font-medium text-gray-800">Completed Quiz</div>
-                <div className="text-xs text-gray-500">2 hours ago</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-              <div className="flex-1">
-                <div className="text-sm font-medium text-gray-800">New Chapter</div>
-                <div className="text-xs text-gray-500">5 hours ago</div>
-              </div>
-            </div>
+          <div className="space-y-4">
+            {recentActivities.map((activity, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.6 + index * 0.1 }}
+                className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors"
+              >
+                <div className={`w-3 h-3 rounded-full bg-${activity.color}-500`} />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-gray-800">{activity.title}</div>
+                  <div className="text-xs text-gray-500">{activity.time}</div>
+                </div>
+              </motion.div>
+            ))}
           </div>
-        </div>
+        </AnimatedCard>
 
-        {/* Performance Chart Placeholder */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold text-gray-800 mb-4">Performance</h3>
-          <div className="h-32 flex items-center justify-center bg-gray-50 rounded-lg">
-            <p className="text-gray-400 text-sm">Chart coming soon</p>
+        {/* Performance Chart */}
+        <GlassCard delay={0.6} className="p-6">
+          <h3 className="text-xl font-bold text-gray-800 mb-6">Performance</h3>
+          <div className="h-48 flex items-center justify-center bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl">
+            <div className="text-center">
+              <TrendingUp className="w-12 h-12 text-indigo-400 mx-auto mb-2" />
+              <p className="text-gray-400 text-sm font-medium">Chart coming soon</p>
+            </div>
           </div>
-        </div>
+        </GlassCard>
       </div>
 
       {/* Attempt History */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Attempt History</h3>
-        {analytics && analytics.history && analytics.history.length > 0 ? (
-          <div className="space-y-2">
-            {analytics.history.map((item, index) => (
-              <div key={index} className="p-3 bg-gray-50 rounded-lg">
-                <pre className="text-sm text-gray-600">{JSON.stringify(item, null, 2)}</pre>
-              </div>
+      <AnimatedCard delay={0.7} className="p-6">
+        <h3 className="text-xl font-bold text-gray-800 mb-6">Attempt History</h3>
+        {loading ? (
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <LoadingSkeleton key={i} variant="card" />
             ))}
           </div>
+        ) : analytics && analytics.history && analytics.history.length > 0 ? (
+          <MotionContainer className="space-y-3">
+            {analytics.history.slice(0, 5).map((item, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                className="p-4 bg-gradient-to-r from-gray-50 to-indigo-50 rounded-xl border border-gray-100"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-semibold text-gray-800">{item.topic || 'Quiz'}</div>
+                    <div className="text-sm text-gray-600">
+                      Score: {item.score}/{item.total} ({Math.round((item.score / item.total) * 100)}%)
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-medium text-gray-600">
+                      {item.timeTakenSec ? `${Math.round(item.timeTakenSec / 60)}m` : 'N/A'}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {item.at ? new Date(item.at).toLocaleDateString() : 'Recently'}
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </MotionContainer>
         ) : (
-          <div className="text-center py-8 text-gray-400">
-            <p className="text-sm">No attempt history available</p>
-            <p className="text-xs mt-2">Your study attempts will appear here</p>
+          <div className="text-center py-12">
+            <div className="text-6xl mb-4">📊</div>
+            <p className="text-gray-600 font-medium mb-2">No attempt history available</p>
+            <p className="text-sm text-gray-400">Your study attempts will appear here</p>
           </div>
         )}
-      </div>
-    </div>
+      </AnimatedCard>
+    </PageTemplate>
   );
 }
-
-

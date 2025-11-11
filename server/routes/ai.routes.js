@@ -6,8 +6,14 @@ import {
   generateFlashcardsForPdfController,
   getFlashcardsForPdfController
 } from '../controllers/flashcards.controller.js';
-import { quizController } from '../controllers/quiz.controller.js';
+import { 
+  quizController, 
+  getQuizzesController, 
+  getQuizByIdController,
+  submitQuizController 
+} from '../controllers/quiz.controller.js';
 import { solveController } from '../controllers/solve.controller.js';
+import { doubtController, getDoubtsController } from '../controllers/doubt.controller.js';
 
 const router = Router();
 
@@ -17,7 +23,12 @@ router.get('/flashcards/pdfs', getPdfsForFlashcardsController);
 router.post('/flashcards/generate/:documentId', generateFlashcardsForPdfController);
 router.get('/flashcards/document/:documentId', getFlashcardsForPdfController);
 router.post('/quiz', quizController);
+router.get('/quizzes', getQuizzesController);
+router.get('/quizzes/:id', getQuizByIdController);
+router.post('/quizzes/:id/submit', submitQuizController);
 router.post('/solve', solveController);
+router.post('/ai/doubt', doubtController);
+router.get('/study/doubts', getDoubtsController);
 
 export default router;
 

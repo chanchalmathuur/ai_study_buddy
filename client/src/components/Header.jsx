@@ -1,82 +1,94 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Search, Bell, Sun, Moon, User } from 'lucide-react';
 
 export default function Header() {
   const [isDark, setIsDark] = useState(false);
 
   return (
-    <header className="bg-white border-b border-gray-200 px-6 py-4">
+    <motion.header
+      initial={{ y: -100, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.5 }}
+      className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-6 py-4 shadow-sm sticky top-0 z-40"
+    >
       <div className="flex items-center justify-between">
         {/* Left: Welcome Message */}
-        <div>
-          <h2 className="text-xl font-semibold text-gray-800">Welcome User !</h2>
-        </div>
+        <motion.div
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <h2 className="text-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+            Welcome User!
+          </h2>
+        </motion.div>
 
         {/* Center: Search Bar */}
-        <div className="flex-1 max-w-md mx-8">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.3 }}
+          className="flex-1 max-w-md mx-8"
+        >
           <div className="relative">
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search"
-              className="w-full px-4 py-2 pl-10 pr-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Search..."
+              className="w-full px-4 py-3 pl-12 pr-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-gray-50/50 backdrop-blur-sm transition-all"
             />
-            <svg
-              className="absolute left-3 top-2.5 h-5 w-5 text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
           </div>
-        </div>
+        </motion.div>
 
         {/* Right: Action Icons */}
-        <div className="flex items-center gap-4">
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.4 }}
+          className="flex items-center gap-3"
+        >
           {/* Theme Toggle */}
-          <button
+          <motion.button
+            whileHover={{ scale: 1.1, rotate: 15 }}
+            whileTap={{ scale: 0.9 }}
             onClick={() => setIsDark(!isDark)}
-            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+            className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors"
             aria-label="Toggle theme"
           >
-            {isDark ? '☀️' : '🌙'}
-          </button>
+            {isDark ? (
+              <Sun className="h-5 w-5 text-gray-600" />
+            ) : (
+              <Moon className="h-5 w-5 text-gray-600" />
+            )}
+          </motion.button>
 
           {/* Notifications */}
-          <button
-            className="p-2 rounded-lg hover:bg-gray-100 transition-colors relative"
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors relative"
             aria-label="Notifications"
           >
-            <svg
-              className="h-6 w-6 text-gray-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-              />
-            </svg>
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
+            <Bell className="h-5 w-5 text-gray-600" />
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full"
+            />
+          </motion.button>
 
           {/* Profile */}
-          <button
-            className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold hover:bg-blue-600 transition-colors"
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold shadow-lg hover:shadow-xl transition-all"
             aria-label="Profile"
           >
-            U
-          </button>
-        </div>
+            <User className="w-5 h-5" />
+          </motion.button>
+        </motion.div>
       </div>
-    </header>
+    </motion.header>
   );
 }
-

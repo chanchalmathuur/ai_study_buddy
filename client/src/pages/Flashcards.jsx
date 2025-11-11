@@ -1,6 +1,21 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { 
+  BookOpen, 
+  Sparkles, 
+  Eye, 
+  FileText,
+  Calendar,
+  Loader2
+} from 'lucide-react';
 import api from '../utils/api.js';
+import PageTemplate from '../components/PageTemplate.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import AnimatedCard from '../components/AnimatedCard.jsx';
+import MotionContainer from '../components/MotionContainer.jsx';
+import Button from '../components/Button.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 export default function Flashcards() {
   const navigate = useNavigate();
@@ -9,46 +24,43 @@ export default function Flashcards() {
   const [loadingPdfs, setLoadingPdfs] = useState(true);
   const [generatingId, setGeneratingId] = useState(null);
 
-  // Fetch PDFs and their flashcard counts
   useEffect(() => {
-    const fetchPdfs = async () => {
-      try {
-        setLoadingPdfs(true);
-        const response = await api.get('/flashcards/pdfs');
-        const pdfsList = response.data.pdfs || [];
-        setPdfs(pdfsList);
-
-        // Fetch flashcard counts for each PDF
-        const counts = {};
-        for (const pdf of pdfsList) {
-          try {
-            const flashcardResponse = await api.get(`/flashcards/document/${pdf.id}`);
-            counts[pdf.id] = flashcardResponse.data.flashcards?.length || 0;
-          } catch (error) {
-            counts[pdf.id] = 0;
-          }
-        }
-        setPdfFlashcardCounts(counts);
-      } catch (error) {
-        console.error('Error fetching PDFs:', error);
-      } finally {
-        setLoadingPdfs(false);
-      }
-    };
     fetchPdfs();
   }, []);
 
+  const fetchPdfs = async () => {
+    try {
+      setLoadingPdfs(true);
+      const response = await api.get('/flashcards/pdfs');
+      const pdfsList = response.data.pdfs || [];
+      setPdfs(pdfsList);
+
+      const counts = {};
+      for (const pdf of pdfsList) {
+        try {
+          const flashcardResponse = await api.get(`/flashcards/document/${pdf.id}`);
+          counts[pdf.id] = flashcardResponse.data.flashcards?.length || 0;
+        } catch (error) {
+          counts[pdf.id] = 0;
+        }
+      }
+      setPdfFlashcardCounts(counts);
+    } catch (error) {
+      console.error('Error fetching PDFs:', error);
+    } finally {
+      setLoadingPdfs(false);
+    }
+  };
+
   const generateFlashcards = async (documentId, e) => {
-    e.stopPropagation(); // Prevent card click
+    e.stopPropagation();
     try {
       setGeneratingId(documentId);
       const response = await api.post(`/flashcards/generate/${documentId}`);
-      // Update the count after generation
       setPdfFlashcardCounts(prev => ({
         ...prev,
         [documentId]: response.data.flashcards?.length || 0
       }));
-      // Navigate to view the flashcards
       navigate(`/flashcards/${documentId}`);
     } catch (error) {
       console.error('Error generating flashcards:', error);
@@ -70,101 +82,140 @@ export default function Flashcards() {
   };
 
   return (
-    <div>
-      <div className="mb-6">
-        <h2 className="text-3xl font-bold text-gray-800 mb-2">Flashcards</h2>
-        <p className="text-gray-600">Select a PDF to view or generate flashcards</p>
-      </div>
+    <PageTemplate>
+      <PageHeader
+        title="Flashcards"
+        subtitle="Create and study flashcards from your PDF documents"
+        icon={BookOpen}
+      />
 
       {loadingPdfs ? (
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading PDFs...</p>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(6)].map((_, i) => (
+            <LoadingSkeleton key={i} variant="card" />
+          ))}
         </div>
       ) : pdfs.length === 0 ? (
-        <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-          <div className="text-6xl mb-4">📚</div>
-          <h3 className="text-xl font-semibold text-gray-800 mb-2">No PDFs Found</h3>
-          <p className="text-gray-600 mb-4">Upload a PDF first from the PDF Tools page to create flashcards.</p>
-        </div>
+        <AnimatedCard className="p-12 text-center">
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', delay: 0.2 }}
+            className="text-6xl mb-4"
+          >
+            📚
+          </motion.div>
+          <h3 className="text-2xl font-bold text-gray-800 mb-2">No PDFs Found</h3>
+          <p className="text-gray-600 mb-6">
+            Upload a PDF first from the PDF Tools page to create flashcards.
+          </p>
+          <Button
+            icon={FileText}
+            onClick={() => navigate('/pdf-tools')}
+          >
+            Go to PDF Tools
+          </Button>
+        </AnimatedCard>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {pdfs.map((pdf) => {
+        <MotionContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.1}>
+          {pdfs.map((pdf, index) => {
             const hasFlashcards = (pdfFlashcardCounts[pdf.id] || 0) > 0;
             const cardName = getCardName(pdf.filename);
+            const isGenerating = generatingId === pdf.id;
             
             return (
-              <div
+              <motion.div
                 key={pdf.id}
-                onClick={() => handleCardClick(pdf.id, hasFlashcards)}
-                className={`bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer border-2 ${
-                  hasFlashcards
-                    ? 'border-indigo-200 hover:border-indigo-400'
-                    : 'border-gray-200 hover:border-gray-300'
-                }`}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
               >
-                {/* Card Header */}
-                <div className={`h-32 flex items-center justify-center ${
-                  hasFlashcards
-                    ? 'bg-gradient-to-br from-indigo-500 to-purple-600'
-                    : 'bg-gradient-to-br from-gray-400 to-gray-500'
-                }`}>
-                  <div className="text-5xl">🎴</div>
-                </div>
+                <AnimatedCard
+                  delay={index * 0.1}
+                  onClick={() => handleCardClick(pdf.id, hasFlashcards)}
+                  className="overflow-hidden cursor-pointer"
+                >
+                {/* Card Header with Gradient */}
+                <motion.div
+                  whileHover={{ scale: 1.05 }}
+                  className={`h-40 flex items-center justify-center relative overflow-hidden ${
+                    hasFlashcards
+                      ? 'bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500'
+                      : 'bg-gradient-to-br from-gray-400 to-gray-500'
+                  }`}
+                >
+                  <motion.div
+                    animate={{ rotate: [0, 10, -10, 0] }}
+                    transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                    className="text-6xl"
+                  >
+                    🎴
+                  </motion.div>
+                  {hasFlashcards && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="absolute top-3 right-3 px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-white text-sm font-bold"
+                    >
+                      {pdfFlashcardCounts[pdf.id]} cards
+                    </motion.div>
+                  )}
+                </motion.div>
 
                 {/* Card Body */}
                 <div className="p-6">
                   <h3 className="text-xl font-bold text-gray-800 mb-2 line-clamp-2">
                     {cardName}
                   </h3>
-                  <p className="text-sm text-gray-500 mb-4 truncate">{pdf.filename}</p>
+                  <div className="flex items-center gap-2 text-sm text-gray-500 mb-4">
+                    <FileText className="w-4 h-4" />
+                    <span className="truncate">{pdf.filename}</span>
+                  </div>
                   
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600">Created:</span>
-                      <span className="text-sm font-medium text-gray-800">
-                        {new Date(pdf.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                    {hasFlashcards && (
-                      <div className="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm font-medium">
-                        {pdfFlashcardCounts[pdf.id]} cards
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
+                    <Calendar className="w-4 h-4" />
+                    <span>
+                      {pdf.createdAt ? new Date(pdf.createdAt).toLocaleDateString() : 'Recently'}
+                    </span>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex gap-2">
-                    {hasFlashcards ? (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/flashcards/${pdf.id}`);
-                        }}
-                        className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors"
-                      >
-                        View Cards
-                      </button>
-                    ) : (
-                      <button
-                        onClick={(e) => generateFlashcards(pdf.id, e)}
-                        disabled={generatingId === pdf.id}
-                        className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-                      >
-                        {generatingId === pdf.id ? 'Generating...' : 'Generate Cards'}
-                      </button>
-                    )}
-                  </div>
+                  {/* Action Button */}
+                  {hasFlashcards ? (
+                    <Button
+                      icon={Eye}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/flashcards/${pdf.id}`);
+                      }}
+                      className="w-full"
+                    >
+                      View Cards
+                    </Button>
+                  ) : (
+                    <Button
+                      icon={isGenerating ? Loader2 : Sparkles}
+                      onClick={(e) => generateFlashcards(pdf.id, e)}
+                      disabled={isGenerating}
+                      className="w-full"
+                      variant={isGenerating ? 'ghost' : 'primary'}
+                    >
+                      {isGenerating ? (
+                        <span className="flex items-center gap-2">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Generating...
+                        </span>
+                      ) : (
+                        'Generate Cards'
+                      )}
+                    </Button>
+                  )}
                 </div>
-              </div>
+              </AnimatedCard>
+              </motion.div>
             );
           })}
-        </div>
+        </MotionContainer>
       )}
-    </div>
+    </PageTemplate>
   );
 }
-
-

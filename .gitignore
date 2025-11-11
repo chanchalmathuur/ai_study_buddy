@@ -21,6 +21,7 @@ lerna-debug.log*
 dist/
 build/
 *.tsbuildinfo
+*.tsbuildinfo.*
 .next/
 out/
 
@@ -29,18 +30,32 @@ server/uploads/*
 !server/uploads/.gitkeep
 server/data/*.json
 server/logs/
-*.log
+uploads/**/*
+!uploads/.gitkeep
 
 # IDE and Editor files
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
 .idea/
-*.swp
-*.swo
-*~
-.DS_Store
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+.project
+.classpath
+.settings/
+*.iml
+*.ipr
+*.iws
+*.code-workspace
+.history/
 *.sublime-project
 *.sublime-workspace
-*.code-workspace
+*.sublime-*
 
 # OS files
 .DS_Store
@@ -51,6 +66,27 @@ server/logs/
 ehthumbs.db
 Thumbs.db
 Desktop.ini
+$RECYCLE.BIN/
+.AppleDouble
+.LSOverride
+Icon
+.DocumentRevisions-V100
+.fseventsd
+.TemporaryItems
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+*.stackdump
 
 # Testing
 coverage/
@@ -66,6 +102,15 @@ coverage/
 .temp/
 tmp/
 temp/
+*.bak
+*.backup
+*.old
+*.orig
+*.save
+*.swp
+*.swo
+*~
+.#*
 
 # Database files (if using local DB)
 *.db
@@ -75,20 +120,87 @@ temp/
 # MongoDB
 *.mongodb
 
-# Python (if any)
+# Python
 __pycache__/
 *.py[cod]
+*.pyc
+*.pyo
+*.pyd
 *$py.class
 *.so
 .Python
 venv/
 env/
 ENV/
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+cython_debug/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+share/python-wheels/
+*.manifest
+*.spec
 
-# Misc
+# Build/cache directories
+.npm/
+.eslintcache
+.stylelintcache
+.parcel-cache
+.turbo/
+.nuxt/
+.vuepress/dist/
+.serverless/
+.fusebox/
+.dynamodb/
+.tern-port
+
+# Uploads and generated files (PDFs, Office docs)
+server/uploads/*.pdf
+server/uploads/*.doc
+server/uploads/*.docx
+server/uploads/*.xls
+server/uploads/*.xlsx
+server/uploads/*.ppt
+server/uploads/*.pptx
+
+# AI/ML model files
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.model
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+models/
+checkpoints/
+
+# Security files
 *.pem
 *.key
 *.cert
+*.secret
+*.private
+secrets/
+.secrets/
+config/secrets.json
+config/local.json
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# Misc
 .vercel
 .netlify
 
@@ -97,3 +209,7 @@ client/dist/
 client/.vite/
 client/vite.config.js.timestamp-*
 
+# Package manager lock files (uncomment if you don't want to commit them)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
