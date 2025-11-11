@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Filter, Plus, BookOpen, TrendingUp } from 'lucide-react';
+import { Search, Filter, Plus, BookOpen, TrendingUp, FileText } from 'lucide-react';
 import api from '../utils/api.js';
 import PageTemplate from '../components/PageTemplate.jsx';
 import Card from '../components/Card.jsx';
@@ -19,10 +19,45 @@ export default function Quizzes() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createSource, setCreateSource] = useState('');
   const [creating, setCreating] = useState(false);
+  const [pdfs, setPdfs] = useState([]);
+  const [loadingPdfs, setLoadingPdfs] = useState(false);
+  const [selectedPdfId, setSelectedPdfId] = useState('');
+  const [createMode, setCreateMode] = useState('text'); // 'text' or 'pdf'
 
   useEffect(() => {
     fetchQuizzes();
+    fetchPdfs();
   }, []);
+
+  const fetchPdfs = async () => {
+    try {
+      setLoadingPdfs(true);
+      const pdfResponse = await api.get('/pdf');
+      const pdfsList = pdfResponse.data.items || [];
+      
+      // Check which PDFs already have quizzes
+      const quizzesResponse = await api.get('/quizzes');
+      const existingQuizzes = quizzesResponse.data.quizzes || [];
+      const pdfsWithQuizzes = new Set(
+        existingQuizzes
+          .filter(q => q.documentId)
+          .map(q => q.documentId)
+      );
+      
+      // Add hasQuiz flag to each PDF
+      const pdfsWithStatus = pdfsList.map(pdf => ({
+        ...pdf,
+        hasQuiz: pdfsWithQuizzes.has(pdf.id)
+      }));
+      
+      setPdfs(pdfsWithStatus);
+    } catch (err) {
+      console.error('Error fetching PDFs:', err);
+      setPdfs([]);
+    } finally {
+      setLoadingPdfs(false);
+    }
+  };
 
   const fetchQuizzes = async () => {
     try {
@@ -75,20 +110,30 @@ export default function Quizzes() {
 
   const handleStartQuiz = async (quiz) => {
     try {
-      // Fetch full quiz details if not already loaded
+      // Check if quiz has questions loaded
+      if (quiz.questions && quiz.questions.length > 0) {
+        // Questions are already loaded, use them directly
+        setSelectedQuiz(quiz);
+        return;
+      }
+      
+      // If no questions in the quiz object, fetch full details
       if (!quiz.questions || quiz.questions.length === 0) {
         const response = await api.get(`/quizzes/${quiz.id}`);
-        setSelectedQuiz(response.data.quiz || quiz);
+        const fullQuiz = response.data.quiz || quiz;
+        
+        if (!fullQuiz?.questions || fullQuiz.questions.length === 0) {
+          alert('No questions available for this quiz. Please try generating a new quiz from a PDF.');
+          return;
+        }
+        
+        setSelectedQuiz(fullQuiz);
       } else {
         setSelectedQuiz(quiz);
       }
     } catch (err) {
       console.error('Error loading quiz:', err);
-      // Use mock questions for demonstration
-      setSelectedQuiz({
-        ...quiz,
-        questions: getMockQuestions(quiz.questionCount || 10)
-      });
+      alert('Failed to load quiz. Please try again.');
     }
   };
 
@@ -124,33 +169,73 @@ export default function Quizzes() {
   };
 
   const handleCreateQuiz = async () => {
-    if (!createSource.trim()) return;
+    if (createMode === 'text' && !createSource.trim()) return;
+    if (createMode === 'pdf' && !selectedPdfId) return;
     
     try {
       setCreating(true);
-      const response = await api.post('/quiz', {
-        text: createSource,
-        numQuestions: 10
-      });
+      let response;
       
-      const newQuiz = {
-        id: Date.now().toString(),
-        title: 'Generated Quiz',
-        subject: 'General',
-        difficulty: 'Medium',
-        questionCount: response.data.quiz?.length || 10,
-        timeLimit: 15,
-        description: 'Quiz generated from your text',
-        questions: response.data.quiz || []
-      };
+      if (createMode === 'pdf') {
+        // Generate quiz from PDF (will use cached if exists)
+        response = await api.post(`/quizzes/generate/${selectedPdfId}`, {
+          numQuestions: 10,
+          regenerate: false
+        });
+        
+        const newQuiz = response.data.quiz || {
+          id: response.data.id,
+          title: 'Generated Quiz',
+          subject: 'General',
+          difficulty: 'Medium',
+          questionCount: response.data.quiz?.questions?.length || 10,
+          timeLimit: 15,
+          description: 'Quiz generated from PDF',
+          questions: response.data.quiz?.questions || []
+        };
+        
+        // Show message if using cached quiz
+        if (response.data.cached) {
+          // Quiz was loaded from cache (saved tokens!)
+        }
+        
+        setQuizzes(prev => [newQuiz, ...prev]);
+        setShowCreateModal(false);
+        setSelectedPdfId('');
+        if (newQuiz?.questions && newQuiz.questions.length > 0) {
+          setSelectedQuiz(newQuiz);
+        } else {
+          alert('No questions could be generated from this PDF. Try another file or paste text instead.');
+        }
+      } else {
+        // Generate quiz from text
+        response = await api.post('/quiz', {
+          text: createSource,
+          numQuestions: 10
+        });
+        
+        const newQuiz = {
+          id: Date.now().toString(),
+          title: 'Generated Quiz',
+          subject: 'General',
+          difficulty: 'Medium',
+          questionCount: response.data.quiz?.length || 10,
+          timeLimit: 15,
+          description: 'Quiz generated from your text',
+          questions: response.data.quiz || []
+        };
+        
+        setQuizzes(prev => [newQuiz, ...prev]);
+        setShowCreateModal(false);
+        setCreateSource('');
+        setSelectedQuiz(newQuiz);
+      }
       
-      setQuizzes(prev => [newQuiz, ...prev]);
-      setShowCreateModal(false);
-      setCreateSource('');
-      setSelectedQuiz(newQuiz);
+      // Refresh quizzes list to get updated data
+      fetchQuizzes();
     } catch (err) {
       console.error('Error creating quiz:', err);
-      alert('Failed to create quiz. Please try again.');
+      alert(err.response?.data?.error || 'Failed to create quiz. Please try again.');
     } finally {
       setCreating(false);
     }
@@ -337,11 +422,13 @@ export default function Quizzes() {
           animate="visible"
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
         >
-          {filteredQuizzes.map((quiz) => (
-            <motion.div key={quiz.id} variants={itemVariants}>
-              <QuizCard quiz={quiz} onStart={handleStartQuiz} />
-            </motion.div>
-          ))}
+          {filteredQuizzes
+            .filter(quiz => quiz.questionCount > 0 || (quiz.questions && quiz.questions.length > 0))
+            .map((quiz) => (
+              <motion.div key={quiz.id} variants={itemVariants}>
+                <QuizCard quiz={quiz} onStart={handleStartQuiz} />
+              </motion.div>
+            ))}
         </motion.div>
       )}
 
@@ -351,7 +438,12 @@ export default function Quizzes() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-          onClick={() => setShowCreateModal(false)}
+          onClick={() => {
+            setShowCreateModal(false);
+            setCreateSource('');
+            setSelectedPdfId('');
+            setCreateMode('text');
+          }}
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
@@ -360,15 +452,108 @@ export default function Quizzes() {
             className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-8"
           >
             <h3 className="text-2xl font-bold text-gray-800 mb-4">Create New Quiz</h3>
-            <p className="text-gray-600 mb-4">
-              Paste your chapter text or study material below. We'll generate quiz questions for you.
-            </p>
-            <textarea
-              value={createSource}
-              onChange={(e) => setCreateSource(e.target.value)}
-              placeholder="Paste your text here..."
-              className="w-full h-48 p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
-            />
+            
+            {/* Tabs */}
+            <div className="flex gap-2 mb-6 border-b border-gray-200">
+              <button
+                onClick={() => setCreateMode('text')}
+                className={`px-4 py-2 font-semibold transition-colors ${
+                  createMode === 'text'
+                    ? 'text-indigo-600 border-b-2 border-indigo-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                From Text
+              </button>
+              <button
+                onClick={() => setCreateMode('pdf')}
+                className={`px-4 py-2 font-semibold transition-colors ${
+                  createMode === 'pdf'
+                    ? 'text-indigo-600 border-b-2 border-indigo-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                From PDF
+              </button>
+            </div>
+
+            {/* Text Mode */}
+            {createMode === 'text' && (
+              <>
+                <p className="text-gray-600 mb-4">
+                  Paste your chapter text or study material below. We'll generate quiz questions for you.
+                </p>
+                <textarea
+                  value={createSource}
+                  onChange={(e) => setCreateSource(e.target.value)}
+                  placeholder="Paste your text here..."
+                  className="w-full h-48 p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
+                />
+              </>
+            )}
+
+            {/* PDF Mode */}
+            {createMode === 'pdf' && (
+              <>
+                <p className="text-gray-600 mb-4">
+                  Select a PDF document to generate quiz questions from its content.
+                </p>
+                {loadingPdfs ? (
+                  <div className="w-full h-48 flex items-center justify-center border border-gray-200 rounded-xl">
+                    <div className="text-gray-500">Loading PDFs...</div>
+                  </div>
+                ) : pdfs.length === 0 ? (
+                  <div className="w-full h-48 flex flex-col items-center justify-center border border-gray-200 rounded-xl bg-gray-50">
+                    <FileText className="w-12 h-12 text-gray-400 mb-2" />
+                    <p className="text-gray-500 text-center mb-2">No PDFs uploaded yet</p>
+                    <p className="text-sm text-gray-400 text-center">Upload a PDF in the PDF Tools page first</p>
+                  </div>
+                ) : (
+                  <div className="w-full max-h-48 overflow-y-auto border border-gray-200 rounded-xl">
+                    {pdfs.map((pdf) => (
+                      <button
+                        key={pdf.id}
+                        onClick={() => setSelectedPdfId(pdf.id)}
+                        className={`w-full text-left p-4 border-b border-gray-100 last:border-b-0 transition-colors ${
+                          selectedPdfId === pdf.id
+                            ? 'bg-indigo-50 border-indigo-200'
+                            : 'hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                            selectedPdfId === pdf.id
+                              ? 'border-indigo-600 bg-indigo-600'
+                              : 'border-gray-300'
+                          }`}>
+                            {selectedPdfId === pdf.id && (
+                              <div className="w-2 h-2 rounded-full bg-white" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <div className="font-medium text-gray-800 truncate">{pdf.filename}</div>
+                              {pdf.hasQuiz && (
+                                <span className="px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 rounded-full">
+                                  Quiz exists
+                                </span>
+                              )}
+                            </div>
+                            {pdf.createdAt && (
+                              <div className="text-xs text-gray-500">
+                                {new Date(pdf.createdAt).toLocaleDateString()}
+                                {pdf.hasQuiz && ' • Will use existing quiz (saves tokens)'}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
             <div className="flex gap-4 mt-6">
               <motion.button
                 whileHover={{ scale: 1.05 }}
@@ -376,6 +561,8 @@ export default function Quizzes() {
                 onClick={() => {
                   setShowCreateModal(false);
                   setCreateSource('');
+                  setSelectedPdfId('');
+                  setCreateMode('text');
                 }}
                 className="flex-1 px-6 py-3 border border-gray-200 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
               >
@@ -385,7 +572,11 @@ export default function Quizzes() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={handleCreateQuiz}
-                disabled={!createSource.trim() || creating}
+                disabled={
+                  (createMode === 'text' && !createSource.trim()) ||
+                  (createMode === 'pdf' && !selectedPdfId) ||
+                  creating
+                }
                 className="flex-1 px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-semibold hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {creating ? 'Creating...' : 'Generate Quiz'}

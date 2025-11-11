@@ -166,18 +166,72 @@ export async function generateFlashcards(text) {
 export async function generateQuiz(text, { numQuestions = 10 } = {}) {
   assertClient();
   const client = getClient();
-  const prompt = `Generate ${numQuestions} MCQs as JSON array with fields: question, options (array of 4), answer (index 0-3), explanation.`;
+  const prompt = `Generate ${numQuestions} multiple choice questions (MCQs) from the following content. Return ONLY a valid JSON array with objects containing fields: question (string), options (array of exactly 4 strings), answer (integer index 0-3), explanation (string). Do not include any markdown formatting, code blocks, or explanatory text. Example format:
+[
+  {
+    "question": "What is X?",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "answer": 0,
+    "explanation": "Explanation for why this is correct"
+  }
+]`;
   try {
     const response = await client.chat.completions.create({
       model: MODEL,
       messages: [
-        { role: 'system', content: 'You generate MCQs as structured JSON.' },
-        { role: 'user', content: `${prompt}\n\nContent:\n${text}` }
+        { role: 'system', content: 'You are a JSON generator. You ONLY return valid JSON arrays, no other text, no markdown, no code blocks.' },
+        { role: 'user', content: `${prompt}\n\nContent:\n${text.substring(0, 8000)}` }
       ],
       temperature: 0.4,
     });
     const raw = response?.choices?.[0]?.message?.content || '[]';
-    try { return JSON.parse(raw); } catch { return []; }
+    console.log('Raw AI quiz response length:', raw.length);
+    console.log('Raw AI quiz response preview:', raw.substring(0, 300));
+    
+    // Try to extract JSON from markdown code blocks if present
+    let jsonString = raw.trim();
+    const jsonMatch = jsonString.match(/```(?:json)?\s*(\[[\s\S]*\])\s*```/);
+    if (jsonMatch) {
+      jsonString = jsonMatch[1];
+      console.log('Extracted JSON from code block');
+    }
+    
+    // Remove any leading/trailing non-JSON text
+    const arrayMatch = jsonString.match(/\[[\s\S]*\]/);
+    if (arrayMatch) {
+      jsonString = arrayMatch[0];
+      console.log('Extracted JSON array from text');
+    }
+    
+    try {
+      const parsed = JSON.parse(jsonString);
+      console.log('Parsed JSON type:', typeof parsed, 'Is array:', Array.isArray(parsed));
+      
+      // Handle case where response might be wrapped in an object
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        console.log('Response is an object, looking for array...');
+        // Try to find an array in the object
+        const arrayKey = Object.keys(parsed).find(key => Array.isArray(parsed[key]));
+        if (arrayKey) {
+          console.log('Found array in key:', arrayKey, 'Length:', parsed[arrayKey].length);
+          return parsed[arrayKey];
+        }
+        // If it's an object with questions property
+        if (parsed.questions && Array.isArray(parsed.questions)) {
+          console.log('Found questions array, Length:', parsed.questions.length);
+          return parsed.questions;
+        }
+        console.log('Object keys:', Object.keys(parsed));
+      }
+      const result = Array.isArray(parsed) ? parsed : [];
+      console.log('Returning quiz array, Length:', result.length);
+      return result;
+    } catch (parseError) {
+      console.error('JSON parse error:', parseError.message);
+      console.error('Raw response (first 500 chars):', raw.substring(0, 500));
+      console.error('JSON string attempted (first 500 chars):', jsonString.substring(0, 500));
+      return [];
+    }
   } catch (error) {
     console.error('Groq API error:', error);
     // Parse error response

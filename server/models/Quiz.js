@@ -21,6 +21,10 @@ const quizSchema = new mongoose.Schema({
   sourceText: {
     type: String
   },
+  documentId: {
+    type: String,
+    ref: 'Document'
+  },
   topic: {
     type: String
   },
